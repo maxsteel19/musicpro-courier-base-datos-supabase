@@ -1,0 +1,54 @@
+@startuml actividades_despacho
+!include _estilo.iuml
+title Diagrama de actividades: despacho y seguimiento de un envío
+
+|Operador|
+start
+:Iniciar sesión en el sistema;
+:Registrar el paquete\n(código, peso, volumen, valor declarado);
+|Sistema|
+:Validar datos en el servidor\n(tipos, rangos, caracteres peligrosos);
+if (¿Datos válidos?) then (no)
+  |Operador|
+  :Corregir los campos marcados;
+  detach
+else (sí)
+  |Sistema|
+  :Guardar paquete y registrar en bitácora;
+endif
+|Operador|
+:Programar viaje\n(vehículo, conductor, fecha de salida);
+|Sistema|
+if (¿Conductor activo y vehículo disponible?) then (no)
+  :Rechazar con mensaje\n"El conductor seleccionado está inactivo";
+  stop
+else (sí)
+  :Guardar viaje en estado "programado";
+endif
+|Operador|
+:Crear envío (origen, destino, paquete, viaje, prioridad);
+|Sistema|
+if (¿Origen distinto de destino?) then (no)
+  :Rechazar: "El destino debe ser distinto del origen";
+  stop
+else (sí)
+  :Guardar envío con el usuario que lo creó;
+  :Registrar "crear" en la bitácora (usuario, fecha, IP);
+endif
+|Conductor|
+:Realizar el viaje;
+|Operador|
+:Actualizar estado y progreso del envío;
+if (¿Ocurrió un problema?) then (sí)
+  :Registrar incidencia\n(retraso, daño, desvío...);
+  |Administrador|
+  :Revisar incidencias abiertas en el panel;
+  :Marcar la incidencia como resuelta;
+else (no)
+endif
+|Operador|
+:Marcar envío como "entregado";
+|Sistema|
+:Recalcular indicadores del panel\n(entregas a tiempo, horas promedio);
+stop
+@enduml

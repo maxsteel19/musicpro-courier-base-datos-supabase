@@ -364,6 +364,7 @@ class RegistroAuditoria(models.Model):
         ('recuperacion', 'Recuperación de contraseña'),
         ('acuerdo', 'Acuerdo de uso de datos'),
         ('acceso_denegado', 'Acceso denegado'),
+        ('exportar', 'Exportación de datos'),
     ]
 
     fecha = models.DateTimeField(default=timezone.now, db_index=True)

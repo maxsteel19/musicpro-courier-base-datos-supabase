@@ -22,7 +22,8 @@ def aceptar_acuerdo(usuario):
 
 
 # Hasher rápido solo para las pruebas (en producción se usa PBKDF2).
-@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+# Sin caché del panel: cada prueba debe ver los datos que acaba de crear.
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'], PANEL_CACHE_SEGUNDOS=0)
 class PruebaBase(TestCase):
     @classmethod
     def setUpTestData(cls):

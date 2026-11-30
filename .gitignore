@@ -30,3 +30,7 @@ Thumbs.db
 # Cobertura de pruebas
 .coverage
 htmlcov/
+
+# Reportes generados por las pruebas (pytest-html, cobertura, ZAP)
+reportes/
+

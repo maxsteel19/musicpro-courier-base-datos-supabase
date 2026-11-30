@@ -1,0 +1,50 @@
+@startuml casos_uso
+!include _estilo.iuml
+!pragma layout smetana
+left to right direction
+title Diagrama de casos de uso (actualizado): roles y segregación de funciones
+
+actor "Operador" as Op
+actor "Administrador" as Ad
+actor "Superusuario" as Su
+Ad -|> Op
+Su -|> Ad
+
+rectangle "Music Pro Courier" {
+  usecase "Iniciar / cerrar sesión" as UC1
+  usecase "Aceptar acuerdo de uso de datos" as UC2
+  usecase "Recuperar contraseña" as UC3
+  usecase "Registrar y editar envíos,\npaquetes y sucursales" as UC4
+  usecase "Programar viajes\n(vehículo y conductor)" as UC5
+  usecase "Registrar incidencias\ny notificaciones" as UC6
+  usecase "Seguir un envío" as UC7
+  usecase "Consultar panel y reportes" as UC8
+  usecase "Eliminar registros" as UC9 #FDE9E7
+  usecase "Gestionar usuarios\n(crear, desactivar, desbloquear)" as UC10
+  usecase "Revisar bitácora de auditoría" as UC11
+  usecase "Administrar a otros superusuarios" as UC12
+  usecase "Explorar y modificar la base de datos\n(tablas, estructura, exportar CSV)" as UC13 #E8F5E9
+  usecase "Validar entradas y\nregistrar en bitácora" as UCv
+}
+
+Op --> UC1
+Op --> UC3
+Op --> UC4
+Op --> UC5
+Op --> UC6
+Op --> UC7
+Op --> UC8
+Ad --> UC9
+Ad --> UC10
+Ad --> UC11
+Su --> UC12
+Ad --> UC13
+UC13 ..> UCv : <<include>>
+UC1 ..> UC2 : <<include>>
+UC4 ..> UCv : <<include>>
+UC9 ..> UCv : <<include>>
+note right of UC9
+  Cambio por adaptación (H-02):
+  antes también lo hacía el Operador.
+end note
+@enduml

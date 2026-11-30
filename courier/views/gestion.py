@@ -2,12 +2,18 @@
 
 Todas las vistas están protegidas con ``@login_required``: si alguien escribe
 la URL sin haber iniciado sesión, Django lo redirige al login.
+
+Segregación de funciones (ISO 27002, control 5.3): el operador registra y
+actualiza datos, pero **solo un administrador elimina** (``@administrador_requerido``).
+Así, una sola persona no puede crear un registro y luego borrar su rastro.
 Las consultas y modificaciones se realizan con el ORM de Django.
 """
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
+
+from ..decorators import administrador_requerido
 
 from ..entradas import (
     DatosConductor, DatosEnvio, DatosIncidencia, DatosNotificacion, DatosPaquete,
@@ -77,7 +83,7 @@ def sucursal_editar(request, pk):
                            instancia=get_object_or_404(Sucursal, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def sucursal_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Sucursal, pk=pk),
@@ -117,7 +123,7 @@ def paquete_editar(request, pk):
                            instancia=get_object_or_404(Paquete, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def paquete_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Paquete, pk=pk),
@@ -172,7 +178,7 @@ def envio_editar(request, pk):
                            instancia=get_object_or_404(Envio, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def envio_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Envio, pk=pk),
@@ -234,7 +240,7 @@ def incidencia_editar(request, pk):
                            instancia=get_object_or_404(Incidencia, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def incidencia_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Incidencia, pk=pk),
@@ -273,7 +279,7 @@ def notificacion_editar(request, pk):
                            instancia=get_object_or_404(Notificacion, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def notificacion_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Notificacion, pk=pk),
@@ -308,7 +314,7 @@ def tipo_vehiculo_editar(request, pk):
                            instancia=get_object_or_404(TipoVehiculo, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def tipo_vehiculo_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(TipoVehiculo, pk=pk),
@@ -352,7 +358,7 @@ def vehiculo_editar(request, pk):
                            instancia=get_object_or_404(Vehiculo, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def vehiculo_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Vehiculo, pk=pk),
@@ -397,7 +403,7 @@ def conductor_editar(request, pk):
                            instancia=get_object_or_404(Conductor, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def conductor_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Conductor, pk=pk),
@@ -446,7 +452,7 @@ def viaje_editar(request, pk):
                            instancia=get_object_or_404(Viaje, pk=pk))
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def viaje_eliminar(request, pk):
     return eliminar_crud(request, instancia=get_object_or_404(Viaje, pk=pk),

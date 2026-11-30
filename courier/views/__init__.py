@@ -11,6 +11,7 @@ from .cuentas import (  # noqa: F401
     CambiarPasswordView, CerrarSesionView, IniciarSesionView, RecuperarPasswordConfirmarView,
     RecuperarPasswordEnviadoView, RecuperarPasswordListoView, RecuperarPasswordView, acuerdo_datos,
 )
+from .base_datos import bd_crear, bd_editar, bd_eliminar, bd_exportar, bd_indice, bd_tabla  # noqa: F401
 from .gestion import *  # noqa: F401,F403
 from .panel import api_envios, api_kpis, api_sucursales, dashboard, perfil, seguimiento  # noqa: F401
 from .publico import inicio, privacidad  # noqa: F401

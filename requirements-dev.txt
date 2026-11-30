@@ -1,3 +1,8 @@
-# Herramientas solo para desarrollo y pruebas (no se necesitan para usar el sistema).
+﻿# Herramientas solo para desarrollo y pruebas (no se necesitan para usar el sistema).
 -r requirements.txt
 coverage>=7.6
+# pytest (framework que pide la guía) + reportes HTML de resultados y cobertura.
+pytest>=8.3
+pytest-django>=4.9
+pytest-cov>=6.0
+pytest-html>=4.1

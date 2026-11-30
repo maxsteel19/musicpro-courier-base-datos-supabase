@@ -4,5 +4,7 @@ Django>=5.2,<6.2
 Faker>=30.0
 # Driver de MySQL 100 % Python (no requiere compilar en Windows).
 PyMySQL>=1.1
+# Driver de PostgreSQL (Supabase). La versión "binary" no requiere compilar en Windows.
+psycopg[binary]>=3.2
 # Necesario para la autenticación caching_sha2_password de MySQL 8.
 cryptography>=42.0

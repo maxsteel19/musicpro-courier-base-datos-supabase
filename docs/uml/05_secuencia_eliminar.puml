@@ -1,0 +1,37 @@
+@startuml secuencia_eliminar
+!include _estilo.iuml
+title Diagrama de secuencia (actualizado): eliminar un registro con segregación de funciones
+
+actor "Usuario" as U
+participant "Navegador" as N
+participant "@administrador_requerido" as D
+participant "eliminar_crud()" as V
+participant "Modelo (ORM)" as M
+participant "auditoria.registrar()" as A
+database "PostgreSQL\n(Supabase)" as DB
+
+U -> N : clic en "Eliminar"
+N -> D : GET /vehiculos/5/eliminar/
+alt usuario Operador
+  D -> A : registrar("acceso_denegado")
+  A -> DB : INSERT courier_registroauditoria
+  D --> N : 403 Acceso denegado
+  note right of N : Antes de la corrección (H-02)\nel operador sí podía eliminar.
+else usuario Administrador
+  D -> V : continuar
+  V --> N : página de confirmación
+  U -> N : "Sí, eliminar"
+  N -> D : POST + token CSRF
+  D -> V : continuar
+  V -> M : instancia.delete()
+  alt tiene registros asociados (PROTECT)
+    M --> V : ProtectedError
+    V --> N : "No se puede eliminar ... registros asociados"
+  else sin registros asociados
+    M -> DB : DELETE
+    V -> A : registrar("eliminar", modelo, id)
+    A -> DB : INSERT courier_registroauditoria
+    V --> N : 302 al listado + mensaje de éxito
+  end
+end
+@enduml

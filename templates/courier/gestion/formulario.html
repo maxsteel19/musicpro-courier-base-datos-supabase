@@ -24,7 +24,7 @@
                     <datalist id="lista-ciudades">{% for c in ciudades %}<option value="{{ c }}">{% endfor %}</datalist>
                     {% endif %}
                     <div class="d-flex gap-2 justify-content-end mt-4">
-                        <a href="{% url url_volver %}" class="btn btn-outline-custom">Cancelar</a>
+                        <a href="{% if url_volver_href %}{{ url_volver_href }}{% else %}{% url url_volver %}{% endif %}" class="btn btn-outline-custom">Cancelar</a>
                         <button type="submit" class="btn btn-primary-custom"><i class="fas fa-floppy-disk me-1"></i>{% if es_edicion %}Guardar cambios{% else %}Crear{% endif %}</button>
                     </div>
                 </form>

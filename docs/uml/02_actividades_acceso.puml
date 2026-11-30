@@ -1,0 +1,59 @@
+@startuml actividades_acceso
+!include _estilo.iuml
+title Diagrama de actividades: control de acceso al sistema
+
+|Usuario|
+start
+:Abrir una URL privada;
+|Sistema|
+if (¿Tiene sesión activa?) then (no)
+  :Redirigir al login con\n"Debe iniciar sesión";
+  |Usuario|
+  repeat
+    :Ingresar usuario y contraseña;
+    |Sistema|
+    if (¿Cuenta bloqueada?) then (sí)
+      :Informar minutos restantes;
+      |Usuario|
+      :Recuperar contraseña por correo\no pedir desbloqueo al administrador;
+      stop
+    endif
+    :Verificar credenciales (hash PBKDF2);
+    if (¿Correctas?) then (no)
+      :Sumar intento fallido\n(también si el usuario no existe);
+      :Registrar "login_fallido" en la bitácora;
+      if (¿5 intentos?) then (sí)
+        :Bloquear la cuenta 15 minutos;
+        :Registrar "bloqueo";
+        stop
+      endif
+    endif
+  repeat while (¿Credenciales correctas?) is (no) not (sí)
+  :Renovar el id de sesión;
+  :Registrar "login" (usuario, IP, navegador);
+endif
+|Sistema|
+if (¿Aceptó el acuerdo de uso de datos vigente?) then (no)
+  |Usuario|
+  if (¿Acepta el acuerdo?) then (no)
+    |Sistema|
+    :Cerrar la sesión;
+    stop
+  endif
+  |Sistema|
+  :Guardar versión, fecha e IP de la aceptación;
+endif
+if (¿Contraseña temporal?) then (sí)
+  |Usuario|
+  :Cambiar contraseña\n(letras, números y símbolos);
+endif
+|Sistema|
+if (¿La vista exige rol administrador?) then (sí)
+  if (¿Es administrador?) then (no)
+    :Responder 403 y registrar\n"acceso_denegado";
+    stop
+  endif
+endif
+:Mostrar la página con\nCache-Control: no-store;
+stop
+@enduml

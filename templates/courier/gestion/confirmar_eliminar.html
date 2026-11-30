@@ -10,7 +10,7 @@
                 {% if advertencia %}<p class="text-muted-custom small">{{ advertencia }}</p>{% endif %}
                 <form method="post" class="d-flex gap-2 justify-content-center mt-4">
                     {% csrf_token %}
-                    <a href="{% url url_volver %}" class="btn btn-outline-custom">Cancelar</a>
+                    <a href="{% if url_volver_href %}{{ url_volver_href }}{% else %}{% url url_volver %}{% endif %}" class="btn btn-outline-custom">Cancelar</a>
                     <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i>Sí, eliminar</button>
                 </form>
             </div>

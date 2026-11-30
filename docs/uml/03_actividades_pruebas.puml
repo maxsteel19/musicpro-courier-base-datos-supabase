@@ -1,0 +1,42 @@
+@startuml actividades_pruebas
+!include _estilo.iuml
+title Diagrama de actividades: proceso de testeo y corrección
+
+|Desarrollador|
+start
+:Implementar o corregir una funcionalidad;
+:Escribir o actualizar pruebas\n(unitarias, integración, sistema);
+:Ejecutar pytest con cobertura en local;
+if (¿Pruebas en verde y cobertura > 80 %?) then (no)
+  :Corregir el código o la prueba;
+  detach
+endif
+:Hacer push a GitHub;
+|Integración continua|
+:GitHub Actions: revisar migraciones pendientes;
+:Ejecutar las pruebas y medir cobertura;
+if (¿Todo correcto?) then (no)
+  |Desarrollador|
+  :Revisar el registro del fallo;
+  detach
+endif
+|Equipo de pruebas|
+fork
+  :Prueba de carga\n(10 usuarios simultáneos);
+fork again
+  :Escaneo autenticado con OWASP ZAP;
+fork again
+  :Pruebas manuales de autenticación\ny autorización (capturas);
+end fork
+:Registrar hallazgos y no conformidades\n(severidad, evidencia, control ISO 27002);
+if (¿Hay hallazgos que corregir?) then (sí)
+  |Desarrollador|
+  :Aplicar la corrección;
+  :Agregar una prueba que reproduzca el hallazgo;
+  |Equipo de pruebas|
+  :Repetir la prueba y comparar antes / después;
+else (no)
+endif
+:Emitir el Reporte de Testeo;
+stop
+@enduml

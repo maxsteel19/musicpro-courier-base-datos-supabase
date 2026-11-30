@@ -1,0 +1,13 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Error interno</title>
+<link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+<link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
+<link href="{% static 'css/app.css' %}" rel="stylesheet"></head>
+{# Sin variables de contexto ni detalles técnicos: no revela rutas, versiones ni consultas (CWE-550). #}
+<body><div class="auth-wrapper"><div class="card-dark text-center p-5" style="max-width:480px;">
+<i class="fas fa-triangle-exclamation fa-3x mb-3" style="color:var(--danger);"></i>
+<h1 class="h4 fw-bold">Error interno (500)</h1>
+<p class="text-muted-custom">Ocurrió un problema al procesar la solicitud. El equipo técnico fue notificado. Intente de nuevo en unos minutos.</p>
+<a href="/" class="btn btn-primary-custom mt-2">Ir al inicio</a>
+</div></div></body></html>

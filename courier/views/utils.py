@@ -53,7 +53,7 @@ def formulario_crud(request, *, form_class, titulo, url_lista, instancia=None,
     return render(request, 'courier/gestion/formulario.html', contexto)
 
 
-def eliminar_crud(request, *, instancia, url_lista, titulo, advertencia=''):
+def eliminar_crud(request, *, instancia, url_lista, titulo, advertencia='', extra=None):
     """Pide confirmación (GET) y elimina el registro (POST).
 
     Si el registro está referenciado por otros (``on_delete=PROTECT``) la
@@ -82,4 +82,5 @@ def eliminar_crud(request, *, instancia, url_lista, titulo, advertencia=''):
         'titulo': titulo,
         'url_volver': url_lista,
         'advertencia': advertencia,
+        **(extra or {}),
     })

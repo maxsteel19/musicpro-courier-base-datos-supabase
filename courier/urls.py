@@ -76,6 +76,14 @@ urlpatterns = [
     path('auditoria/', views.auditoria_lista, name='auditoria'),
     path('usuarios/<int:pk>/eliminar/', views.usuario_eliminar, name='usuario_eliminar'),
 
+    # Base de datos dentro de la web (solo administradores)
+    path('base-datos/', views.bd_indice, name='bd_indice'),
+    path('base-datos/<slug:nombre>/', views.bd_tabla, name='bd_tabla'),
+    path('base-datos/<slug:nombre>/nuevo/', views.bd_crear, name='bd_crear'),
+    path('base-datos/<slug:nombre>/exportar/', views.bd_exportar, name='bd_exportar'),
+    path('base-datos/<slug:nombre>/<int:pk>/editar/', views.bd_editar, name='bd_editar'),
+    path('base-datos/<slug:nombre>/<int:pk>/eliminar/', views.bd_eliminar, name='bd_eliminar'),
+
     # Reportes ORM
     path('reportes/', views.reportes_indice, name='reportes'),
     path('reportes/<int:numero>/', views.reporte_detalle, name='reporte_detalle'),

@@ -1,8 +1,11 @@
 """Panel principal, seguimiento, perfil y endpoints JSON (todos protegidos)."""
 from datetime import datetime, time, timedelta
 
+from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Avg, Case, Count, F, IntegerField, Q, Sum, Value, When
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -107,26 +110,14 @@ def tramos_del_periodo(clave):
     return tramos
 
 
-def contar_por_tramos(queryset, campo, tramos):
-    """Cuenta registros por tramo en UNA consulta (agregación condicional)."""
-    conteos = queryset.aggregate(**{
-        f't{i}': Count('id', filter=Q(**{f'{campo}__gte': inicio, f'{campo}__lt': fin}))
-        for i, (_, inicio, fin) in enumerate(tramos)
-    })
-    return [conteos[f't{i}'] for i in range(len(tramos))]
-
-
-def _indicadores_envios(inicio, fin):
-    datos = Envio.objects.filter(
-        estado='entregado', fecha_entrega_real__gte=inicio, fecha_entrega_real__lt=fin,
-    ).aggregate(
-        entregados=Count('id'),
-        a_tiempo=Count('id', filter=Q(fecha_entrega_real__lte=F('fecha_entrega_estimada'))),
-        promedio=Avg(F('fecha_entrega_real') - F('fecha_despacho')),
-    )
-    datos['sla'] = round(datos['a_tiempo'] * 100 / datos['entregados'], 1) if datos['entregados'] else 0
-    datos['horas'] = round(datos['promedio'].total_seconds() / 3600, 1) if datos['promedio'] else 0
-    return datos
+def _resumen_envios(datos, prefijo):
+    """Entregados, a tiempo, % SLA y horas promedio a partir de la agregación del panel."""
+    entregados, a_tiempo, promedio = (datos[f'{prefijo}_{c}'] for c in ('entregados', 'a_tiempo', 'promedio'))
+    return {
+        'entregados': entregados, 'a_tiempo': a_tiempo,
+        'sla': round(a_tiempo * 100 / entregados, 1) if entregados else 0,
+        'horas': round(promedio.total_seconds() / 3600, 1) if promedio else 0,
+    }
 
 
 @login_required
@@ -134,6 +125,26 @@ def dashboard(request):
     clave = request.GET.get('periodo', PERIODO_POR_DEFECTO)
     if clave not in PERIODOS:
         clave = PERIODO_POR_DEFECTO
+    # Corrección tras la prueba de carga: el panel hacía ~25 consultas por visita
+    # y con 10 usuarios simultáneos el p95 superaba 1,3 s. Los datos se guardan
+    # en caché unos segundos por período (configurable con PANEL_CACHE_SEGUNDOS).
+    segundos = settings.PANEL_CACHE_SEGUNDOS
+    datos = cache.get(f'panel:{clave}') if segundos else None
+    if datos is None:
+        datos = _datos_del_panel(clave)
+        if segundos:
+            cache.set(f'panel:{clave}', datos, segundos)
+    return render(request, 'courier/panel/dashboard.html', {
+        'titulo': 'Panel de control',
+        'periodos': [(c, p['nombre']) for c, p in PERIODOS.items()],
+        'periodo': clave,
+        'periodo_info': PERIODOS[clave],
+        **datos,
+    })
+
+
+def _datos_del_panel(clave):
+    """Calcula todos los indicadores y gráficos del panel para un período."""
     tramos = tramos_del_periodo(clave)
     inicio, fin = tramos[0][1], tramos[-1][2]
     inicio_anterior = inicio - (fin - inicio)  # período anterior de igual duración
@@ -141,16 +152,47 @@ def dashboard(request):
 
     en_periodo = Q(fecha_salida__gte=inicio, fecha_salida__lt=fin)
     en_anterior = Q(fecha_salida__gte=inicio_anterior, fecha_salida__lt=inicio)
-    viajes_validos = Viaje.objects.filter(estado__in=ESTADOS_VALIDOS)
+    validos = Q(estado__in=ESTADOS_VALIDOS)
+    finalizado = Q(estado='finalizado')
 
-    # --- Indicadores (valor actual vs período anterior) ---
-    finalizados = Viaje.objects.filter(estado='finalizado')
-    realizados = finalizados.filter(en_periodo).count()
-    realizados_antes = finalizados.filter(en_anterior).count()
-    envios = _indicadores_envios(inicio, fin)
-    envios_antes = _indicadores_envios(inicio_anterior, inicio)
-    incidencias = Incidencia.objects.filter(fecha__gte=inicio, fecha__lt=fin).count()
-    incidencias_antes = Incidencia.objects.filter(fecha__gte=inicio_anterior, fecha__lt=inicio).count()
+    # Corrección H-10: con la base en la nube (Supabase, São Paulo) cada consulta
+    # suma ~90 ms de red. Los conteos de viajes, envíos e incidencias se agrupan en
+    # UNA consulta por tabla (agregación condicional) en vez de ~13 consultas sueltas.
+    tramo = lambda campo, ini, fn: Q(**{f'{campo}__gte': ini, f'{campo}__lt': fn})  # noqa: E731
+    v = Viaje.objects.aggregate(
+        realizados=Count('id', filter=finalizado & en_periodo),
+        realizados_antes=Count('id', filter=finalizado & en_anterior),
+        programados=Count('id', filter=Q(estado='programado')),
+        total_periodo=Count('id', filter=validos & en_periodo),
+        **{f'f{i}': Count('id', filter=finalizado & tramo('fecha_salida', a, b)) for i, (_, a, b) in enumerate(tramos)},
+        **{f'v{i}': Count('id', filter=validos & tramo('fecha_salida', a, b)) for i, (_, a, b) in enumerate(tramos)},
+    )
+    linea_finalizados = [v[f'f{i}'] for i in range(len(tramos))]
+    evolucion_viajes = [v[f'v{i}'] for i in range(len(tramos))]
+
+    entregado = Q(estado='entregado')
+    a_tiempo = Q(fecha_entrega_real__lte=F('fecha_entrega_estimada'))
+    duracion = F('fecha_entrega_real') - F('fecha_despacho')
+    e = Envio.objects.aggregate(
+        **{f'{n}_entregados': Count('id', filter=entregado & tramo('fecha_entrega_real', a, b))
+           for n, a, b in (('act', inicio, fin), ('ant', inicio_anterior, inicio))},
+        **{f'{n}_a_tiempo': Count('id', filter=entregado & a_tiempo & tramo('fecha_entrega_real', a, b))
+           for n, a, b in (('act', inicio, fin), ('ant', inicio_anterior, inicio))},
+        **{f'{n}_promedio': Avg(duracion, filter=entregado & tramo('fecha_entrega_real', a, b))
+           for n, a, b in (('act', inicio, fin), ('ant', inicio_anterior, inicio))},
+        **{f'e{i}': Count('id', filter=entregado & tramo('fecha_entrega_real', a, b)) for i, (_, a, b) in enumerate(tramos)},
+    )
+    envios, envios_antes = (_resumen_envios(e, n) for n in ('act', 'ant'))
+    linea_entregados = [e[f'e{i}'] for i in range(len(tramos))]
+
+    inc = Incidencia.objects.aggregate(
+        periodo=Count('id', filter=tramo('fecha', inicio, fin)),
+        antes=Count('id', filter=tramo('fecha', inicio_anterior, inicio)),
+        abiertas=Count('id', filter=Q(resuelta=False)),
+    )
+    realizados, realizados_antes = v['realizados'], v['realizados_antes']
+    incidencias, incidencias_antes = inc['periodo'], inc['antes']
+
     flota = Vehiculo.objects.aggregate(total=Count('id'), disponibles=Count('id', filter=Q(disponible=True)),
                                        en_mantencion=Count('id', filter=Q(estado='mantencion')))
     # distinct=True: el JOIN con viajes repite cada conductor una vez por viaje.
@@ -162,13 +204,12 @@ def dashboard(request):
     indicadores = [
         {'etiqueta': 'Viajes realizados', 'valor': realizados,
          'variacion': graficos.variacion(realizados, realizados_antes),
-         'linea': graficos.sparkline(contar_por_tramos(finalizados, 'fecha_salida', tramos))},
-        {'etiqueta': 'Viajes programados', 'valor': Viaje.objects.filter(estado='programado').count(),
+         'linea': graficos.sparkline(linea_finalizados)},
+        {'etiqueta': 'Viajes programados', 'valor': v['programados'],
          'detalle': 'pendientes de ejecución'},
         {'etiqueta': 'Envíos entregados', 'valor': envios['entregados'],
          'variacion': graficos.variacion(envios['entregados'], envios_antes['entregados']),
-         'linea': graficos.sparkline(contar_por_tramos(
-             Envio.objects.filter(estado='entregado'), 'fecha_entrega_real', tramos))},
+         'linea': graficos.sparkline(linea_entregados)},
         {'etiqueta': 'Entregas a tiempo', 'valor': f"{graficos.formato_numero(envios['sla'])} %",
          'variacion': graficos.variacion(envios['sla'], envios_antes['sla'], en_puntos=True),
          'detalle': f"{envios['a_tiempo']} de {envios['entregados']} entregas"},
@@ -180,7 +221,7 @@ def dashboard(request):
          'variacion': graficos.variacion(envios['horas'], envios_antes['horas'], mayor_es_mejor=False)},
         {'etiqueta': 'Incidencias registradas', 'valor': incidencias,
          'variacion': graficos.variacion(incidencias, incidencias_antes, mayor_es_mejor=False),
-         'detalle': f"{Incidencia.objects.filter(resuelta=False).count()} abiertas en total"},
+         'detalle': f"{inc['abiertas']} abiertas en total"},
     ]
 
     # --- Gráfico 1: reparto de viajes por estado (incluye los programados a futuro) ---
@@ -201,11 +242,11 @@ def dashboard(request):
     por_tipo = graficos.barras_ranking([t.nombre for t in tipos], [t.total for t in tipos])
 
     # --- Gráfico 3: evolución de viajes por tramo ---
-    evolucion = graficos.columnas([t[0] for t in tramos], contar_por_tramos(viajes_validos, 'fecha_salida', tramos),
+    evolucion = graficos.columnas([t[0] for t in tramos], evolucion_viajes,
                                   maximo_etiquetas=12 if PERIODOS[clave]['tramo'] == 'mes' else 8)
 
     # --- Ranking de conductores del período ---
-    total_periodo = viajes_validos.filter(en_periodo).count()
+    total_periodo = v['total_periodo']
     ranking = (Conductor.objects
                .annotate(total=Count('viajes', filter=Q(viajes__fecha_salida__gte=inicio,
                                                         viajes__fecha_salida__lt=fin,
@@ -222,11 +263,7 @@ def dashboard(request):
                       .order_by('estado', 'orden_prioridad', '-id')[:6])  # 'en_ruta' antes que 'pendiente'
     incidencias_abiertas = Incidencia.objects.select_related('envio').filter(resuelta=False)[:5]
 
-    return render(request, 'courier/panel/dashboard.html', {
-        'titulo': 'Panel de control',
-        'periodos': [(c, p['nombre']) for c, p in PERIODOS.items()],
-        'periodo': clave,
-        'periodo_info': PERIODOS[clave],
+    return {
         'inicio': inicio,
         'indicadores': indicadores,
         'por_estado': por_estado,
@@ -234,10 +271,11 @@ def dashboard(request):
         'evolucion': evolucion,
         'top_conductores': top_conductores,
         'total_periodo': total_periodo,
-        'ultimos_viajes': ultimos_viajes,
-        'envios_activos': envios_activos,
-        'incidencias': incidencias_abiertas,
-    })
+        # list(): se evalúan ahora para poder guardarlos en la caché.
+        'ultimos_viajes': list(ultimos_viajes),
+        'envios_activos': list(envios_activos),
+        'incidencias': list(incidencias_abiertas),
+    }
 
 
 @login_required
@@ -283,10 +321,35 @@ def perfil(request):
 # ---------------------------------------------------------------------------
 
 
+API_POR_PAGINA = 50
+API_MAXIMO_POR_PAGINA = 100
+
+
+def _entero(valor, por_defecto, minimo, maximo):
+    """Convierte un parámetro de la URL a entero dentro de [minimo, maximo]."""
+    try:
+        return max(minimo, min(int(valor), maximo))
+    except (TypeError, ValueError):
+        return por_defecto
+
+
 @login_required
 def api_envios(request):
-    envios = Envio.objects.select_related('sucursal_origen', 'sucursal_destino', 'paquete',
-                                          'viaje__conductor', 'viaje__vehiculo')
+    """Envíos en JSON, **paginados**.
+
+    Antes devolvía todos los envíos en una sola respuesta: con miles de
+    registros, una sola petición consumía memoria y tiempo de la base sin
+    límite (OWASP API4: consumo de recursos sin restricción). Ahora entrega
+    como máximo ``API_MAXIMO_POR_PAGINA`` envíos por página.
+    """
+    por_pagina = _entero(request.GET.get('por_pagina'), API_POR_PAGINA, 1, API_MAXIMO_POR_PAGINA)
+    paginador = Paginator(
+        Envio.objects.select_related('sucursal_origen', 'sucursal_destino', 'paquete',
+                                     'viaje__conductor', 'viaje__vehiculo').order_by('-id'),
+        por_pagina,
+    )
+    pagina = paginador.get_page(request.GET.get('pagina'))
+    envios = pagina.object_list
     payload = [{
         'id': envio.id,
         'numero_envio': envio.numero_envio,
@@ -300,7 +363,13 @@ def api_envios(request):
         'paquete': envio.paquete.descripcion,
         'fecha_entrega_estimada': envio.fecha_entrega_estimada.isoformat() if envio.fecha_entrega_estimada else None,
     } for envio in envios]
-    return JsonResponse({'envios': payload})
+    return JsonResponse({
+        'envios': payload,
+        'pagina': pagina.number,
+        'paginas': paginador.num_pages,
+        'por_pagina': por_pagina,
+        'total': paginador.count,
+    })
 
 
 @login_required

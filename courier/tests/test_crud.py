@@ -79,11 +79,13 @@ class CrudEntidadesTests(PruebaBase):
                 objeto.refresh_from_db()
                 self.assertEqual(getattr(objeto, campo), nuevo_valor)
 
-                # Eliminar (confirmación GET + POST)
+                # Eliminar (confirmación GET + POST). Solo un administrador puede hacerlo.
                 url_eliminar = reverse(f'courier:{entidad}_eliminar', args=[objeto.pk])
+                self.iniciar_sesion(self.admin)
                 self.assertContains(self.client.get(url_eliminar), 'Sí, eliminar')
                 self.client.post(url_eliminar)
                 self.assertFalse(modelo.objects.filter(pk=objeto.pk).exists())
+                self.iniciar_sesion()
 
     def test_formularios_normalizan_datos(self):
         self.client.post(reverse('courier:vehiculo_crear'), {
@@ -118,6 +120,43 @@ class CrudEntidadesTests(PruebaBase):
             'numero_envio': 'ENV-USR', 'sucursal_origen': self.santiago.pk, 'sucursal_destino': self.valpo.pk,
             'paquete': self.paquete.pk, 'estado': 'pendiente', 'prioridad': 'media', 'progreso': '0'})
         self.assertEqual(Envio.objects.get(numero_envio='ENV-USR').creado_por, self.operador)
+
+
+class SegregacionDeFuncionesTests(PruebaBase):
+    """El operador registra y edita; solo el administrador elimina (ISO 27002, 5.3)."""
+
+    ENTIDADES = ['sucursal', 'paquete', 'envio', 'incidencia', 'notificacion',
+                 'tipo_vehiculo', 'vehiculo', 'conductor', 'viaje']
+
+    def test_operador_no_puede_eliminar_ninguna_entidad(self):
+        self.iniciar_sesion(self.operador)
+        objetos = {
+            'sucursal': self.valpo, 'paquete': self.paquete, 'envio': self.envio,
+            'incidencia': self.incidencia, 'notificacion': self.notificacion,
+            'tipo_vehiculo': self.furgon, 'vehiculo': self.vehiculo_sin_viajes,
+            'conductor': self.conductor_sin_viajes, 'viaje': self.viaje_programado,
+        }
+        for entidad in self.ENTIDADES:
+            with self.subTest(entidad=entidad):
+                objeto = objetos[entidad]
+                url = reverse(f'courier:{entidad}_eliminar', args=[objeto.pk])
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url).status_code, 403)
+                self.assertTrue(type(objeto).objects.filter(pk=objeto.pk).exists())
+
+    def test_el_intento_queda_en_la_bitacora(self):
+        from courier.models import RegistroAuditoria
+        self.iniciar_sesion(self.operador)
+        self.client.post(reverse('courier:envio_eliminar', args=[self.envio.pk]))
+        self.assertTrue(RegistroAuditoria.objects.filter(
+            accion='acceso_denegado', usuario=self.operador, descripcion__contains='/eliminar/').exists())
+
+    def test_boton_eliminar_solo_para_administradores(self):
+        url_eliminar = reverse('courier:vehiculo_eliminar', args=[self.vehiculo.pk])
+        self.iniciar_sesion(self.operador)
+        self.assertNotContains(self.client.get(reverse('courier:vehiculo_lista')), url_eliminar)
+        self.iniciar_sesion(self.admin)
+        self.assertContains(self.client.get(reverse('courier:vehiculo_lista')), url_eliminar)
 
 
 class ValidacionesTests(PruebaBase):
@@ -159,6 +198,7 @@ class ValidacionesTests(PruebaBase):
         self.assertContains(respuesta, 'Ya existe un vehículo con esta patente.')
 
     def test_no_se_elimina_registro_con_datos_asociados(self):
+        self.iniciar_sesion(self.admin)
         respuesta = self.client.post(reverse('courier:sucursal_eliminar', args=[self.santiago.pk]), follow=True)
         self.assertContains(respuesta, 'No se puede eliminar')
         self.assertTrue(Sucursal.objects.filter(pk=self.santiago.pk).exists())

@@ -104,8 +104,9 @@ TEMPLATES = [
 WSGI_APPLICATION = 'musicpro.wsgi.application'
 
 # ---------------------------------------------------------------------------
-# Base de datos: MySQL local (requisito de la Evaluación 3).
-# Para pruebas rápidas sin MySQL se puede usar DB_ENGINE=sqlite.
+# Base de datos: MySQL local (requisito de la Evaluación 3) o PostgreSQL en
+# Supabase (DB_ENGINE=postgres, prototipo en la nube de la Unidad 3).
+# Para pruebas rápidas sin servidor se puede usar DB_ENGINE=sqlite.
 # ---------------------------------------------------------------------------
 DB_ENGINE = os.environ.get('DB_ENGINE', 'mysql').lower()
 
@@ -114,6 +115,10 @@ if DB_ENGINE == 'sqlite':
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
+            # Corrección tras OWASP ZAP (H-04): con escrituras simultáneas SQLite
+            # respondía "database is locked" (error 500). IMMEDIATE + timeout hace
+            # que cada escritura espere su turno en vez de fallar.
+            'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
         }
     }
 elif DB_ENGINE == 'mysql':
@@ -136,8 +141,30 @@ elif DB_ENGINE == 'mysql':
             },
         }
     }
+elif DB_ENGINE in {'postgres', 'postgresql', 'supabase'}:
+    # PostgreSQL en la nube (Supabase). La conexión siempre va cifrada con TLS.
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('DB_NAME', 'postgres'),
+            'USER': os.environ.get('DB_USER', 'postgres'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+            'HOST': os.environ.get('DB_HOST', ''),
+            'PORT': os.environ.get('DB_PORT', '5432'),
+            # Reutiliza la conexión entre peticiones (la nube está lejos: cada conexión cuesta).
+            'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', 60)),
+            'CONN_HEALTH_CHECKS': True,
+            'OPTIONS': {
+                'sslmode': os.environ.get('DB_SSLMODE', 'require'),
+                'connect_timeout': 10,
+            },
+            'TEST': {
+                'NAME': os.environ.get('DB_TEST_NAME', 'test_musicpro_courier'),
+            },
+        }
+    }
 else:
-    raise ImproperlyConfigured("DB_ENGINE debe ser 'mysql' o 'sqlite'.")
+    raise ImproperlyConfigured("DB_ENGINE debe ser 'mysql', 'postgres' o 'sqlite'.")
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -163,6 +190,9 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Music Pro Courier <no-responder@musicpro.cl>')
+
+# Segundos que se reutilizan los cálculos del panel (0 = sin caché).
+PANEL_CACHE_SEGUNDOS = int(os.environ.get('PANEL_CACHE_SEGUNDOS', 60))
 
 # Versión vigente del acuerdo de uso de datos. Si se modifica el texto del
 # acuerdo, se sube la versión y todos los usuarios deben aceptarlo de nuevo.

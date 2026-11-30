@@ -1,6 +1,7 @@
 {# Botones Editar / Eliminar de una fila. Uso: include con editar=url eliminar=url #}
+{# Eliminar solo se muestra a administradores (segregación de funciones). #}
 <div class="d-flex gap-1 justify-content-end">
     {% if detalle %}<a href="{{ detalle }}" class="btn btn-outline-custom btn-icon" title="Ver detalle"><i class="fas fa-eye"></i></a>{% endif %}
     <a href="{{ editar }}" class="btn btn-outline-custom btn-icon" title="Editar"><i class="fas fa-pen"></i></a>
-    <a href="{{ eliminar }}" class="btn btn-outline-custom btn-icon" title="Eliminar"><i class="fas fa-trash"></i></a>
+    {% if es_admin %}<a href="{{ eliminar }}" class="btn btn-outline-custom btn-icon" title="Eliminar"><i class="fas fa-trash"></i></a>{% endif %}
 </div>

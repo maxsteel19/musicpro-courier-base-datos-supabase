@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a href="{% url 'courier:bd_indice' %}" class="btn btn-link text-muted-custom px-0"><i class="fas fa-arrow-left me-1"></i>Todas las tablas</a>
+    <span class="text-muted-custom">/</span>
+    <span class="fw-semibold" style="font-family:Consolas,monospace;">{{ tabla.nombre }}</span>
+    <span class="text-muted-custom small">· {{ tabla.titulo }}</span>
+    {% if tabla.editable %}<span class="badge-estado badge-operativo ms-1">Lectura y escritura</span>{% else %}<span class="badge-estado badge-programado ms-1"><i class="fas fa-lock me-1"></i>Solo lectura</span>{% endif %}
+</div>
+
+{% if tabla.nota %}<p class="small text-muted-custom"><i class="fas fa-circle-info me-1"></i>{{ tabla.nota }}</p>{% endif %}
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="?vista=datos" class="btn {% if vista == 'datos' %}btn-primary-custom{% else %}btn-outline-custom{% endif %}"><i class="fas fa-table me-1"></i>Datos ({{ pagina.paginator.count }})</a>
+    <a href="?vista=estructura" class="btn {% if vista == 'estructura' %}btn-primary-custom{% else %}btn-outline-custom{% endif %}"><i class="fas fa-sitemap me-1"></i>Estructura ({{ estructura|length }} columnas)</a>
+</div>
+
+{% if vista == 'estructura' %}
+<div class="card-dark">
+    <div class="table-responsive">
+        <table class="table table-dark-custom mb-0">
+            <thead><tr><th>#</th><th>Columna</th><th>Tipo</th><th>Admite NULL</th><th>Clave / restricción</th><th>Protección</th></tr></thead>
+            <tbody>
+            {% for c in estructura %}
+            <tr>
+                <td class="text-muted-custom">{{ forloop.counter }}</td>
+                <td style="font-family:Consolas,monospace;">{{ c.columna }}</td>
+                <td style="font-family:Consolas,monospace;">{{ c.tipo }}</td>
+                <td>{% if c.nulo %}Sí{% else %}No{% endif %}</td>
+                <td>{{ c.clave }}</td>
+                <td>{% if c.cifrada %}<i class="fas fa-lock me-1" style="color:var(--success);"></i>Cifrada (Fernet){% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card-dark mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-md">
+                <label class="form-label small text-muted-custom mb-1" for="q">Buscar en la tabla</label>
+                <input type="search" class="form-control" id="q" name="q" value="{{ q }}" placeholder="Texto o ID del registro" maxlength="100">
+            </div>
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-custom"><i class="fas fa-magnifying-glass me-1"></i>Buscar</button>
+                {% if q %}<a href="{{ request.path }}" class="btn btn-link text-muted-custom">Limpiar</a>{% endif %}
+            </div>
+            <div class="col-12 col-md-auto ms-md-auto d-flex gap-2">
+                <a href="{% url 'courier:bd_exportar' tabla.nombre %}{% if q %}?q={{ q|urlencode }}{% endif %}" class="btn btn-outline-custom flex-fill"><i class="fas fa-file-csv me-1"></i>Exportar CSV</a>
+                {% if tabla.editable %}<a href="{% url 'courier:bd_crear' tabla.nombre %}" class="btn btn-primary-custom flex-fill"><i class="fas fa-plus me-1"></i>Agregar registro</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card-dark">
+    <div class="table-responsive">
+        <table class="table table-dark-custom table-hover table-sm mb-0" style="font-size:.85rem;">
+            <thead><tr>
+                {% for c in columnas %}
+                <th class="text-nowrap"><a href="?orden={% if orden == c.name %}-{% endif %}{{ c.name }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="text-reset text-decoration-none" style="font-family:Consolas,monospace;">{{ c.column }}{% if orden == c.name %} <i class="fas fa-caret-up"></i>{% elif orden == '-'|add:c.name %} <i class="fas fa-caret-down"></i>{% endif %}</a></th>
+                {% endfor %}
+                {% if tabla.editable %}<th class="text-end">Acciones</th>{% endif %}
+            </tr></thead>
+            <tbody>
+            {% for fila in filas %}
+            <tr>
+                {% for valor in fila.valores %}
+                <td class="text-truncate" style="max-width:220px;" title="{{ valor|default_if_none:'' }}">{% if valor is None %}<span class="text-muted-custom fst-italic">NULL</span>{% elif valor is True %}<i class="fas fa-check" style="color:var(--success);"></i>{% elif valor is False %}<i class="fas fa-xmark" style="color:var(--danger);"></i>{% else %}{{ valor }}{% endif %}</td>
+                {% endfor %}
+                {% if tabla.editable %}
+                <td class="text-end"><div class="d-flex gap-1 justify-content-end">
+                    <a href="{% url 'courier:bd_editar' tabla.nombre fila.pk %}" class="btn btn-outline-custom btn-icon" title="Editar"><i class="fas fa-pen"></i></a>
+                    <a href="{% url 'courier:bd_eliminar' tabla.nombre fila.pk %}" class="btn btn-outline-custom btn-icon" title="Eliminar"><i class="fas fa-trash"></i></a>
+                </div></td>
+                {% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ columnas|length|add:1 }}"><div class="empty-state"><i class="fas fa-database"></i>No hay registros{% if q %} que coincidan con "{{ q }}"{% endif %}.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include "includes/paginacion.html" %}
+{% endif %}
+{% endblock %}

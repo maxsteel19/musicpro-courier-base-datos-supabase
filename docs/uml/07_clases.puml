@@ -1,0 +1,121 @@
+@startuml clases
+!include _estilo.iuml
+!pragma layout smetana
+title Diagrama de clases (actualizado): dominio y seguridad
+hide empty methods
+
+package "Courier" {
+  class Sucursal {
+    nombre : str
+    direccion : str
+    ciudad : str
+    telefono : str
+    email : str
+    latitud, longitud : float
+    activa : bool
+  }
+  class Paquete {
+    codigo : str <<único>>
+    descripcion : str
+    peso, volumen : Decimal
+    valor_declarado : Decimal
+    estado : str
+  }
+  class Envio {
+    numero_envio : str <<único>>
+    estado : str
+    prioridad : str
+    progreso : int [0..100]
+    fecha_despacho : datetime
+    fecha_entrega_estimada : datetime
+    fecha_entrega_real : datetime
+  }
+  class Incidencia {
+    tipo : str
+    descripcion : str
+    fecha : datetime
+    resuelta : bool
+  }
+  class Notificacion {
+    canal : str
+    mensaje : str
+    enviada : bool
+  }
+}
+
+package "Transporte" {
+  class TipoVehiculo {
+    nombre : str <<único>>
+    descripcion : str
+  }
+  class Vehiculo {
+    patente : str <<único>>
+    marca, modelo : str
+    anio : int
+    disponible : bool
+    estado : str
+  }
+  class Conductor {
+    rut : CampoCifrado
+    rut_huella : str <<HMAC, único>>
+    telefono : CampoCifrado
+    nombre : str
+    licencia : str
+    activo : bool
+  }
+  class Viaje {
+    origen, destino : str
+    fecha_salida : datetime
+    fecha_llegada : datetime
+    estado : str
+    + codigo() : str
+    + duracion() : timedelta
+  }
+}
+
+package "Seguridad" #FFF5F5 {
+  class User <<django.contrib.auth>> {
+    username : str
+    password : hash PBKDF2
+    is_staff : bool
+    is_superuser : bool
+    is_active : bool
+  }
+  class PerfilUsuario {
+    debe_cambiar_password : bool
+    acuerdo_version : str
+    acuerdo_aceptado_en : datetime
+    acuerdo_ip : IP
+    + acepto_acuerdo_vigente() : bool
+  }
+  class BloqueoAcceso {
+    username : str
+    intentos_fallidos : int
+    bloqueado_hasta : datetime
+    ultima_ip : IP
+    + esta_bloqueado() : bool
+  }
+  class RegistroAuditoria <<solo inserción>> {
+    fecha : datetime
+    accion : str
+    modelo, objeto_id : str
+    descripcion : str
+    ip : IP
+    navegador : str
+  }
+}
+
+Sucursal "1" -- "0..*" Envio : origen
+Sucursal "1" -- "0..*" Envio : destino
+Paquete "1" -- "0..*" Envio
+Viaje "0..1" -- "0..*" Envio : transporta
+Envio "1" *-- "0..*" Incidencia
+Envio "1" *-- "0..*" Notificacion
+TipoVehiculo "1" -- "0..*" Vehiculo
+Vehiculo "1" -- "0..*" Viaje
+Conductor "1" -- "0..*" Viaje
+User "1" -- "1" PerfilUsuario
+User "0..1" -- "0..*" Envio : creado_por
+User "0..1" -- "0..*" Incidencia : reportada_por
+User "0..1" -- "0..*" RegistroAuditoria
+@enduml

@@ -1,0 +1,46 @@
+@startuml paquetes
+!include _estilo.iuml
+!pragma layout smetana
+skinparam packageStyle folder
+skinparam rectangleBorderColor #FFFFFF
+skinparam rectangleBackgroundColor #FAFAFA
+title Diagrama de paquetes: estructura de alto nivel de Music Pro Courier
+
+package "musicpro\n(configuración)" as cfg {
+  rectangle "settings · urls · wsgi" as c1
+}
+
+package "courier (aplicación)" as app {
+  package "Presentación" as pres {
+    rectangle "views: publico, cuentas, panel, gestion,\nusuarios, reportes, base_datos\ntemplates · static" as p1
+  }
+  package "Seguridad" as seg {
+    rectangle "decorators · middleware\nauditoria · cifrado · signals" as s1
+  }
+  package "Lógica y validación" as logica {
+    rectangle "entradas (formularios)\nvalidators · graficos\nreportes ORM" as l1
+  }
+  package "Datos" as datos {
+    rectangle "models · migrations\nseed_courier" as d1
+  }
+  package "Pruebas" as pruebas {
+    rectangle "unitarias · integración · sistema\nseguridad · hallazgos" as t1
+  }
+}
+
+package "Externos" as ext {
+  database "Supabase\nPostgreSQL 17" as supa
+  database "SQLite / MySQL\n(desarrollo)" as local
+  rectangle "Servidor SMTP" as smtp
+}
+
+cfg -down-> pres : enruta
+pruebas -down-> pres : prueba
+pres -down-> seg : protegida por
+pres -down-> logica : usa
+logica -down-> datos : ORM
+seg -down-> datos : registra
+datos -down-> supa : TLS
+datos -down-> local
+pres -down-> smtp : recuperación\nde contraseña
+@enduml

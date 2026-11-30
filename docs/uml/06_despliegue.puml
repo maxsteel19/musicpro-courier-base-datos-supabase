@@ -1,0 +1,32 @@
+@startuml despliegue
+!include _estilo.iuml
+!pragma layout smetana
+title Diagrama de despliegue (actualizado): de MySQL local a Supabase
+
+node "Computador del usuario" {
+  [Navegador web] as nav
+}
+
+node "Servidor de aplicación (Django 6)" as srv {
+  [Music Pro Courier\n(WSGI)] as app
+  [Variables de entorno\n(.env: claves y conexión)] as env
+}
+
+cloud "Supabase (São Paulo, sa-east-1)" as cloud {
+  node "Supavisor\n(pooler de sesiones)" as pooler
+  database "PostgreSQL 17\nRLS activo en todas las tablas" as pg
+  [API REST pública\n(sin permisos para anon)] as rest
+}
+
+node "GitHub" as gh {
+  [Repositorio] as repo
+  [GitHub Actions\n(pruebas + cobertura)] as ci
+}
+
+nav --> app : HTTPS (CSRF, CSP, cookies HttpOnly)
+app --> env
+app --> pooler : TLS (sslmode=require)
+pooler --> pg
+rest ..> pg : bloqueado por RLS\ny sin GRANT
+repo --> ci : push / pull request
+@enduml

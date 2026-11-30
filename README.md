@@ -261,6 +261,25 @@ GRANT ALL PRIVILEGES ON test_musicpro_courier.* TO 'musicpro'@'localhost';  -- p
 FLUSH PRIVILEGES;
 ```
 
+### 5.3 b) O usar PostgreSQL en Supabase (en la nube)
+
+El prototipo también corre sobre el proyecto **musicpro-courier** de Supabase (PostgreSQL 17, región São Paulo). En `.env` use la **Opción A** de `.env.example` con los datos del botón **Connect → Session pooler** del panel de Supabase. La conexión va cifrada con TLS (`sslmode=require`).
+
+Supabase publica el esquema `public` en una API REST. Para que nadie lea las tablas por esa vía:
+
+- a los roles públicos `anon` y `authenticated` se les quitaron los permisos por defecto sobre las tablas que crea Django, y
+- después de cada `migrate`, la señal `proteger_tablas_en_supabase` (`courier/signals.py`) activa **Row Level Security** en todas las tablas. Django entra como dueño de las tablas y no se ve afectado.
+
+Para guardar la contraseña de la base sin que quede a la vista (la pide oculta, la escribe en `.env` y prueba la conexión):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\guardar_clave_supabase.ps1
+```
+
+### 5.3 c) Base de datos dentro de la web
+
+El menú **Base de datos** (`/base-datos/`, solo administradores) permite administrar la base sin herramientas externas: muestra el motor, la conexión y las 13 tablas; los registros de cada tabla con búsqueda y orden; su estructura (tipos, claves primarias y foráneas, columnas cifradas); y permite agregar, editar, eliminar y exportar a CSV. Las altas y cambios usan los mismos formularios validados de los mantenedores, todo queda en la bitácora, y las tablas de usuarios, perfiles, bloqueos y auditoría son de solo lectura.
+
 ### 5.4 Configurar las credenciales
 
 Copie `.env.example` como `.env` y complete los datos de su MySQL:
@@ -351,6 +370,21 @@ pip install -r requirements-dev.txt
 coverage run manage.py test courier
 coverage report
 ```
+
+También se pueden ejecutar con **pytest**, con reporte HTML de resultados y de cobertura:
+
+```bash
+pytest --cov=courier --cov=musicpro --cov-report=html:reportes/cobertura --html=reportes/pruebas.html --self-contained-html
+```
+
+**Rendimiento y seguridad** (con el servidor corriendo):
+
+```bash
+python scripts/prueba_carga.py --usuario <usuario> --clave <clave> --usuarios 10 --rondas 5
+python scripts/prueba_concurrencia_login.py --intentos 40
+```
+
+Los diagramas UML están en `docs/uml/` (PlantUML) y el informe de pruebas en `docs/Informe_Pruebas_MusicProCourier.docx`.
 
 **Integración continua:** `.github/workflows/pruebas.yml` ejecuta las pruebas y mide la cobertura en GitHub Actions en cada `push` y cada pull request.
 

@@ -41,6 +41,7 @@
         {% if es_admin %}
         <a href="{% url 'courier:usuario_lista' %}" class="{% if url|slice:':7' == 'usuario' %}active{% endif %}"><i class="fas fa-users-gear"></i> Usuarios</a>
         <a href="{% url 'courier:auditoria' %}" class="{% if url == 'auditoria' %}active{% endif %}"><i class="fas fa-clipboard-list"></i> Auditoría</a>
+        <a href="{% url 'courier:bd_indice' %}" class="{% if url|slice:':3' == 'bd_' %}active{% endif %}"><i class="fas fa-database"></i> Base de datos</a>
         {% endif %}
         <a href="{% url 'courier:perfil' %}" class="{% if url == 'perfil' or url == 'password_cambiar' %}active{% endif %}"><i class="fas fa-user-shield"></i> Mi perfil</a>
         <a href="{% url 'courier:inicio' %}"><i class="fas fa-globe"></i> Sitio público</a>
