@@ -138,6 +138,16 @@ class RendimientoTests(PruebaBase):
         self.assertGreater(Envio.objects.count(), 250)
 
     def test_paginas_principales_responden_rapido(self):
+        """Tiempo de respuesta de la APLICACIÓN, medido con la base en el mismo equipo.
+
+        Con una base remota (Supabase) el tiempo depende sobre todo de la latencia de
+        Internet, que varía de una corrida a otra (hallazgo H-11). Ahí se verifican en
+        cambio las cantidades de consultas (``test_consultas_acotadas_sin_n_mas_1`` y
+        ``test_h10_panel_agrupa_sus_consultas``), que no dependen de la red.
+        """
+        host = connection.settings_dict.get('HOST') or ''
+        if host not in ('', 'localhost', '127.0.0.1', '::1'):
+            self.skipTest(f'Base remota ({host}): el tiempo depende de la latencia de Internet (H-11).')
         for nombre, argumentos in self.PAGINAS:
             url, parametros = self._url(nombre, argumentos)
             with self.subTest(pagina=nombre, **parametros):
